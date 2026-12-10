@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -43,8 +43,37 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Find and extract project
+        run: |
+          SCRIPT=$(find . -type f -name build_apk.sh \
+            -not -path './.git/*' -print -quit)
+
+          if [ -z "$SCRIPT" ]; then
+            ZIP=$(find . -type f -iname '*.zip' \
+              -not -path './.git/*' -print -quit)
+
+            if [ -n "$ZIP" ]; then
+              mkdir -p project_src
+              unzip -o "$ZIP" -d project_src
+            fi
+          fi
+
+          SCRIPT=$(find . -type f -name build_apk.sh \
+            -not -path './.git/*' -print -quit)
+
+          if [ -z "$SCRIPT" ]; then
+            echo "ERROR: build_apk.sh not found!"
+            echo "Repository contents:"
+            find . -maxdepth 4 -type f | head -200
+            exit 1
+          fi
+
+          echo "Found: $SCRIPT"
+          echo "BUILD_DIR=$(dirname "$SCRIPT")" >> "$GITHUB_ENV"
+
       - name: Build APK
         run: |
+          cd "$BUILD_DIR"
           chmod +x build_apk.sh
           bash build_apk.sh
 
@@ -52,6 +81,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: EmberLastLantern-APK
-          path: EmberLastLantern-debug.apk
+          path: '**/EmberLastLantern-debug.apk'
           if-no-files-found: error
           retention-days: 7 
